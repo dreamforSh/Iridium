@@ -1,0 +1,42 @@
+package com.xinian.command;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import com.xinian.config.Config;
+import com.xinian.utils.Localization;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+public class GodCommand {
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("god")
+            .requires(source -> source.hasPermission(Config.GOD_PERMISSION_LEVEL.get()))
+            .executes(GodCommand::toggleGodMode)
+        );
+    }
+
+    private static int toggleGodMode(CommandContext<CommandSourceStack> context) {
+        try {
+            ServerPlayer player = context.getSource().getPlayerOrException();
+
+            player.getAbilities().invulnerable = !player.getAbilities().invulnerable;
+
+            player.onUpdateAbilities();
+
+            if (player.getAbilities().invulnerable) {
+                player.sendSystemMessage(Localization.getComponent("iridium.command.god.enabled"));
+            } else {
+                player.sendSystemMessage(Localization.getComponent("iridium.command.god.disabled"));
+            }
+
+            return 1;
+
+        } catch (Exception e) {
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+            return 0;
+        }
+    }
+}
