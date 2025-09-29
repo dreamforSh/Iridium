@@ -126,11 +126,11 @@ public class RtpCommand {
 
         // Check if the ground block is solid and not dangerous
         boolean isGroundSolidAndSafe = groundBlock.isCollisionShapeFullBlock(level, groundPos) &&
-                !groundBlock.is(Blocks.LAVA) &&
-                !groundBlock.is(Blocks.FIRE) &&
-                !groundBlock.is(Blocks.CACTUS) &&
-                !groundBlock.is(Blocks.MAGMA_BLOCK) &&
-                !groundBlock.is(BlockTags.LEAVES);
+                                       !groundBlock.is(Blocks.LAVA) &&
+                                       !groundBlock.is(Blocks.FIRE) &&
+                                       !groundBlock.is(Blocks.CACTUS) &&
+                                       !groundBlock.is(Blocks.MAGMA_BLOCK) &&
+                                       !groundBlock.is(BlockTags.LEAVES);
 
         // Check if the two blocks above the ground are clear
         boolean isSpaceClear = (feetSpace.isAir() || feetSpace.canBeReplaced()) &&
