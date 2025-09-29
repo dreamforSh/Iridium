@@ -5,11 +5,15 @@ import com.mojang.brigadier.context.CommandContext;
 import com.xinian.config.Config;
 import com.xinian.capability.TeleportCapability;
 import com.xinian.utils.Localization;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -36,27 +40,13 @@ public class TopCommand {
                     }
                 }
 
-                // 2. Find the highest block
-                // MOTION_BLOCKING includes solid blocks, liquids, and leaves. We need to find a safe spot.
-                int topY = player.level().getHeight(Heightmap.Types.MOTION_BLOCKING, player.getBlockX(), player.getBlockZ());
+                // 2. Find the highest safe location
+                BlockPos safePos = findSafeLocation(player.serverLevel(), player.getBlockX(), player.getBlockZ());
 
-                // Adjust targetY to be above the block, not on it, and ensure it's within build limits
-                // Scan upwards from the found topY to find the first air block, then go down one.
-                int safeY = -1;
-                for (int y = topY; y < player.level().getMaxBuildHeight(); y++) {
-                    BlockPos currentCheckPos = new BlockPos(player.getBlockX(), y, player.getBlockZ());
-                    if (player.level().getBlockState(currentCheckPos).isAir() && player.level().getBlockState(currentCheckPos.above()).isAir()) {
-                        // Found 2 air blocks, so the block below is safe to stand on.
-                        safeY = y;
-                        break;
-                    }
-                }
-
-                if (safeY == -1 || safeY <= player.getBlockY()) { // If no safe spot found or it's below current position
-                    player.sendSystemMessage(Localization.getComponent("iridium.command.top.no_safe_location"));
+                if (safePos == null) {
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.top.no_safe_location", ChatFormatting.RED));
                     return;
                 }
-                final BlockPos finalTargetPos = new BlockPos(player.getBlockX(), safeY, player.getBlockZ()); // Declare a final variable here
 
                 // 3. Apply Costs and Teleport
                 if (!CommandRegistry.canBypassChecks(player)) {
@@ -66,12 +56,12 @@ public class TopCommand {
                 CommandRegistry.recordLastLocation(player);
 
                 context.getSource().getServer().execute(() -> {
-                    player.teleportTo(player.serverLevel(), finalTargetPos.getX() + 0.5, finalTargetPos.getY(), finalTargetPos.getZ() + 0.5, player.getYRot(), player.getXRot());
-                    player.sendSystemMessage(Localization.getComponent("iridium.command.top.teleported", finalTargetPos.getX(), finalTargetPos.getY(), finalTargetPos.getZ()));
+                    player.teleportTo(player.serverLevel(), safePos.getX() + 0.5, safePos.getY(), safePos.getZ() + 0.5, player.getYRot(), player.getXRot());
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.top.teleported", ChatFormatting.GREEN, safePos.getX(), safePos.getY(), safePos.getZ()));
                 });
 
             } catch (Exception e) {
-                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
             }
         });
         return 1;
@@ -82,7 +72,7 @@ public class TopCommand {
             long timeSinceLast = (System.currentTimeMillis() - data.getLastTopTeleportTime()) / 1000;
             int cooldown = Config.TOP_COOLDOWN.get();
             if (cooldown > 0 && timeSinceLast < cooldown) {
-                player.sendSystemMessage(Localization.getComponent("iridium.command.generic.cooldown", (cooldown - timeSinceLast)));
+                player.sendSystemMessage(Localization.getComponent("iridium.command.generic.cooldown", ChatFormatting.YELLOW, (cooldown - timeSinceLast)));
                 return false;
             }
             return true;
@@ -92,9 +82,44 @@ public class TopCommand {
     private static boolean checkXpCost(ServerPlayer player) {
         int cost = Config.TOP_XP_COST.get();
         if (cost > 0 && player.experienceLevel < cost) {
-            player.sendSystemMessage(Localization.getComponent("iridium.command.generic.xp_insufficient", cost));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.generic.xp_insufficient", ChatFormatting.YELLOW, cost));
             return false;
         }
         return true;
+    }
+
+    private static BlockPos findSafeLocation(ServerLevel level, int x, int z) {
+        // Iterate downwards from the top of the world to find a safe spot
+        for (int y = level.getMaxBuildHeight() - 1; y >= level.getMinBuildHeight(); y--) {
+            BlockPos potentialGroundPos = new BlockPos(x, y, z);
+            if (isSafeTeleportSpot(level, potentialGroundPos)) {
+                return potentialGroundPos.above(); // Return the position for the player's feet
+            }
+        }
+        return null;
+    }
+
+    // Helper method to check if a blockPos is a safe ground for teleportation
+    private static boolean isSafeTeleportSpot(ServerLevel level, BlockPos groundPos) {
+        BlockState groundBlock = level.getBlockState(groundPos);
+        BlockState feetSpace = level.getBlockState(groundPos.above());
+        BlockState headSpace = level.getBlockState(groundPos.above(2));
+
+        // Check if the ground block is solid and not dangerous
+        boolean isGroundSolidAndSafe = groundBlock.isCollisionShapeFullBlock(level, groundPos) &&
+                !groundBlock.is(Blocks.LAVA) &&
+                !groundBlock.is(Blocks.FIRE) &&
+                !groundBlock.is(Blocks.CACTUS) &&
+                !groundBlock.is(Blocks.MAGMA_BLOCK) &&
+                !groundBlock.is(BlockTags.LEAVES);
+
+        // Check if the two blocks above the ground are clear
+        boolean isSpaceClear = (feetSpace.isAir() || feetSpace.canBeReplaced()) &&
+                               (headSpace.isAir() || headSpace.canBeReplaced());
+
+        // Also ensure no liquid at the feet level (which is groundPos.above())
+        boolean isNotLiquidAtFeetLevel = !feetSpace.is(Blocks.WATER) && !feetSpace.is(Blocks.LAVA);
+
+        return isGroundSolidAndSafe && isSpaceClear && isNotLiquidAtFeetLevel;
     }
 }

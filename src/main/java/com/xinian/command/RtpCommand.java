@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.xinian.config.Config;
 import com.xinian.capability.TeleportCapability;
 import com.xinian.utils.Localization;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -43,19 +44,18 @@ public class RtpCommand {
                     }
                 }
 
-                player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.searching"));
+                player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.searching", ChatFormatting.YELLOW));
 
                 // 2. Find Safe Location
-                // RTP is typically for the overworld, so we ensure the player is in the overworld or teleport them there.
                 ServerLevel targetLevel = player.getServer().getLevel(net.minecraft.world.level.Level.OVERWORLD);
                 if (targetLevel == null) {
-                    player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.no_overworld"));
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.no_overworld", ChatFormatting.RED));
                     return;
                 }
 
                 findSafeLocation(targetLevel, 20).thenAccept(safePos -> {
                     if (safePos == null) {
-                        player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.no_safe_location"));
+                        player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.no_safe_location", ChatFormatting.RED));
                         return;
                     }
 
@@ -68,12 +68,12 @@ public class RtpCommand {
 
                     context.getSource().getServer().execute(() -> {
                         player.teleportTo(targetLevel, safePos.getX() + 0.5, safePos.getY(), safePos.getZ() + 0.5, player.getYRot(), player.getXRot());
-                        player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.success", safePos.getX(), safePos.getY(), safePos.getZ()));
+                        player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.success", ChatFormatting.GREEN, safePos.getX(), safePos.getY(), safePos.getZ()));
                     });
                 });
 
             } catch (Exception e) {
-                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
             }
         });
         return 1;
@@ -84,7 +84,7 @@ public class RtpCommand {
             long timeSinceLast = (System.currentTimeMillis() - data.getLastRtpTeleportTime()) / 1000;
             int cooldown = Config.RTP_COOLDOWN.get();
             if (cooldown > 0 && timeSinceLast < cooldown) {
-                player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.cooldown", (cooldown - timeSinceLast)));
+                player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.cooldown", ChatFormatting.YELLOW, (cooldown - timeSinceLast)));
                 return false;
             }
             return true;
@@ -94,7 +94,7 @@ public class RtpCommand {
     private static boolean checkXpCost(ServerPlayer player) {
         int cost = Config.RTP_XP_COST.get();
         if (cost > 0 && player.experienceLevel < cost) {
-            player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.xp_insufficient", cost));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.xp_insufficient", ChatFormatting.YELLOW, cost));
             return false;
         }
         return true;
@@ -106,17 +106,11 @@ public class RtpCommand {
                 int x = getRandomCoordinate(Config.RTP_MIN_RANGE.get(), Config.RTP_MAX_RANGE.get());
                 int z = getRandomCoordinate(Config.RTP_MIN_RANGE.get(), Config.RTP_MAX_RANGE.get());
 
-                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-
-                if (y < level.getMinBuildHeight() + 1) y = level.getMinBuildHeight() + 1;
-                if (y > level.getMaxBuildHeight() - 2) y = level.getMaxBuildHeight() - 2;
-
-                BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
-
-                for (int currentY = y; currentY > level.getMinBuildHeight(); currentY--) {
-                    pos.setY(currentY);
-                    if (isSafe(level, pos)) {
-                        return pos.immutable();
+                // Iterate downwards from the top of the world to find a safe spot
+                for (int y = level.getMaxBuildHeight() - 1; y >= level.getMinBuildHeight(); y--) {
+                    BlockPos potentialGroundPos = new BlockPos(x, y, z);
+                    if (isSafeTeleportSpot(level, potentialGroundPos)) {
+                        return potentialGroundPos.above(); // Return the position for the player's feet
                     }
                 }
             }
@@ -124,24 +118,28 @@ public class RtpCommand {
         });
     }
 
-    private static boolean isSafe(ServerLevel level, BlockPos pos) {
-        BlockState feetBlock = level.getBlockState(pos);
-        BlockState headBlock = level.getBlockState(pos.above());
-        BlockState groundBlock = level.getBlockState(pos.below());
+    // New helper method to check if a blockPos is a safe ground for teleportation
+    private static boolean isSafeTeleportSpot(ServerLevel level, BlockPos groundPos) {
+        BlockState groundBlock = level.getBlockState(groundPos);
+        BlockState feetSpace = level.getBlockState(groundPos.above());
+        BlockState headSpace = level.getBlockState(groundPos.above(2));
 
-        boolean isGroundSafe = groundBlock.isCollisionShapeFullBlock(level, pos.below()) &&
-                               !groundBlock.is(Blocks.LAVA) &&
-                               !groundBlock.is(Blocks.FIRE) &&
-                               !groundBlock.is(Blocks.CACTUS) &&
-                               !groundBlock.is(Blocks.MAGMA_BLOCK) &&
-                               !groundBlock.is(BlockTags.LEAVES);
+        // Check if the ground block is solid and not dangerous
+        boolean isGroundSolidAndSafe = groundBlock.isCollisionShapeFullBlock(level, groundPos) &&
+                !groundBlock.is(Blocks.LAVA) &&
+                !groundBlock.is(Blocks.FIRE) &&
+                !groundBlock.is(Blocks.CACTUS) &&
+                !groundBlock.is(Blocks.MAGMA_BLOCK) &&
+                !groundBlock.is(BlockTags.LEAVES);
 
-        boolean isFeetSpaceClear = feetBlock.isAir() || feetBlock.canBeReplaced();
-        boolean isHeadSpaceClear = headBlock.isAir() || headBlock.canBeReplaced();
+        // Check if the two blocks above the ground are clear
+        boolean isSpaceClear = (feetSpace.isAir() || feetSpace.canBeReplaced()) &&
+                               (headSpace.isAir() || headSpace.canBeReplaced());
 
-        boolean isNotLiquidAtFeet = !feetBlock.is(Blocks.WATER) && !feetBlock.is(Blocks.LAVA);
+        // Also ensure no liquid at the feet level (which is groundPos.above())
+        boolean isNotLiquidAtFeetLevel = !feetSpace.is(Blocks.WATER) && !feetSpace.is(Blocks.LAVA);
 
-        return isGroundSafe && isFeetSpaceClear && isHeadSpaceClear && isNotLiquidAtFeet;
+        return isGroundSolidAndSafe && isSpaceClear && isNotLiquidAtFeetLevel;
     }
 
     private static int getRandomCoordinate(int min, int max) {
