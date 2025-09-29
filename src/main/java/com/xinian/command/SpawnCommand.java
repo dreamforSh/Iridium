@@ -6,6 +6,7 @@ import com.xinian.config.Config;
 import com.xinian.capability.PlayerTeleportData;
 import com.xinian.capability.TeleportCapability;
 import com.xinian.utils.Localization;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
@@ -50,9 +51,9 @@ public class SpawnCommand {
 
             saveSpawnLocation(location);
 
-            player.sendSystemMessage(Localization.getComponent("iridium.command.setspawn.success"));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.setspawn.success", ChatFormatting.GREEN));
         } catch (Exception e) {
-            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
         }
         return 1;
     }
@@ -64,7 +65,7 @@ public class SpawnCommand {
 
                 Optional<PlayerTeleportData.Location> spawnLocOpt = loadSpawnLocation();
                 if (spawnLocOpt.isEmpty()) {
-                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.not_set"));
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.not_set", ChatFormatting.RED));
                     return;
                 }
 
@@ -77,7 +78,7 @@ public class SpawnCommand {
                 PlayerTeleportData.Location spawnLoc = spawnLocOpt.get();
                 ServerLevel targetLevel = player.getServer().getLevel(spawnLoc.dimension());
                 if (targetLevel == null) {
-                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.dimension_not_found"));
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.dimension_not_found", ChatFormatting.RED));
                     return;
                 }
 
@@ -89,11 +90,11 @@ public class SpawnCommand {
 
                 player.getServer().execute(() -> {
                     player.teleportTo(targetLevel, spawnLoc.pos().x, spawnLoc.pos().y, spawnLoc.pos().z, player.getYRot(), player.getXRot());
-                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.success"));
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.success", ChatFormatting.GREEN));
                 });
 
             } catch (Exception e) {
-                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
             }
         });
         return 1;
@@ -104,7 +105,7 @@ public class SpawnCommand {
             long timeSinceLast = (System.currentTimeMillis() - data.getLastSpawnTeleportTime()) / 1000;
             int cooldown = Config.SPAWN_COOLDOWN.get();
             if (cooldown > 0 && timeSinceLast < cooldown) {
-                player.sendSystemMessage(Localization.getComponent("iridium.command.generic.cooldown", (cooldown - timeSinceLast)));
+                player.sendSystemMessage(Localization.getComponent("iridium.command.generic.cooldown", ChatFormatting.YELLOW, (cooldown - timeSinceLast)));
                 return false;
             }
             return true;
@@ -114,7 +115,7 @@ public class SpawnCommand {
     private static boolean checkXpCost(ServerPlayer player) {
         int cost = Config.SPAWN_XP_COST.get();
         if (cost > 0 && player.experienceLevel < cost) {
-            player.sendSystemMessage(Localization.getComponent("iridium.command.generic.xp_insufficient", cost));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.generic.xp_insufficient", ChatFormatting.YELLOW, cost));
             return false;
         }
         return true;

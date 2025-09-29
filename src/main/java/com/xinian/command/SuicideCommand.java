@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.xinian.config.Config;
 import com.xinian.capability.TeleportCapability;
 import com.xinian.utils.Localization;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +34,7 @@ public class SuicideCommand {
 
             // 2. Kill the player
             player.kill();
-            context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.suicide.success"), true);
+            context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.suicide.success", ChatFormatting.GREEN), true);
 
             // 3. Update Cooldown
             if (!CommandRegistry.canBypassChecks(player)) {
@@ -45,7 +46,7 @@ public class SuicideCommand {
             return 1;
 
         } catch (Exception e) {
-            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
             return 0;
         }
     }
@@ -55,7 +56,7 @@ public class SuicideCommand {
             long timeSinceLast = (System.currentTimeMillis() - data.getLastSuicideTime()) / 1000;
             int cooldown = Config.SUICIDE_COOLDOWN.get();
             if (cooldown > 0 && timeSinceLast < cooldown) {
-                player.sendSystemMessage(Localization.getComponent("iridium.command.generic.cooldown", (cooldown - timeSinceLast)));
+                player.sendSystemMessage(Localization.getComponent("iridium.command.generic.cooldown", ChatFormatting.YELLOW, (cooldown - timeSinceLast)));
                 return false;
             }
             return true;
@@ -65,7 +66,7 @@ public class SuicideCommand {
     private static boolean checkXpCost(ServerPlayer player) {
         int cost = Config.SUICIDE_XP_COST.get();
         if (cost > 0 && player.experienceLevel < cost) {
-            player.sendSystemMessage(Localization.getComponent("iridium.command.generic.xp_insufficient", cost));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.generic.xp_insufficient", ChatFormatting.YELLOW, cost));
             return false;
         }
         return true;

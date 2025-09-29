@@ -3,6 +3,7 @@ package com.xinian.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.xinian.utils.Localization;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,7 +28,7 @@ public class HatCommand {
             ItemStack headItem = player.getItemBySlot(EquipmentSlot.HEAD);
 
             if (mainHandItem.isEmpty()) {
-                player.sendSystemMessage(Localization.getComponent("iridium.command.hat.no_item_in_hand"));
+                player.sendSystemMessage(Localization.getComponent("iridium.command.hat.no_item_in_hand", ChatFormatting.RED));
                 return 0;
             }
 
@@ -35,11 +36,11 @@ public class HatCommand {
             player.setItemSlot(EquipmentSlot.HEAD, mainHandItem.copy());
             player.setItemSlot(EquipmentSlot.MAINHAND, headItem.copy());
 
-            player.sendSystemMessage(Localization.getComponent("iridium.command.hat.success"));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.hat.success", ChatFormatting.GREEN));
             return 1;
 
         } catch (Exception e) {
-            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
             return 0;
         }
     }

@@ -6,12 +6,12 @@ import com.mojang.brigadier.context.CommandContext;
 import com.xinian.config.Config;
 import com.xinian.capability.PlayerTeleportData;
 import com.xinian.capability.TeleportCapability;
+import com.xinian.utils.Localization;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -67,9 +67,9 @@ public class WarpCommands {
             warps.put(warpName, location);
             saveWarps(warps);
 
-            player.sendSystemMessage(Component.literal("公共传送点 '" + warpName + "' 已设置在此处。"));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.setwarp.success", ChatFormatting.GREEN, warpName));
         } catch (Exception e) {
-            context.getSource().sendFailure(Component.literal("设置传送点失败: " + e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
         }
         return 1;
     }
@@ -81,12 +81,12 @@ public class WarpCommands {
 
             if (warps.remove(warpName) != null) {
                 saveWarps(warps);
-                context.getSource().sendSuccess(() -> Component.literal("公共传送点 '" + warpName + "' 已被移除。"), true);
+                context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.delwarp.success", ChatFormatting.GREEN, warpName), true);
             } else {
-                context.getSource().sendFailure(Component.literal("未找到名为 '" + warpName + "' 的公共传送点。"));
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.delwarp.failure", ChatFormatting.RED, warpName));
             }
         } catch (Exception e) {
-            context.getSource().sendFailure(Component.literal("删除传送点失败: " + e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
         }
         return 1;
     }
@@ -95,16 +95,19 @@ public class WarpCommands {
         try {
             Map<String, PlayerTeleportData.Location> warps = loadWarps();
             if (warps.isEmpty()) {
-                context.getSource().sendSuccess(() -> Component.literal("服务器当前没有设置任何公共传送点。"), false);
+                context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.warps.no_warps", ChatFormatting.RED), false);
                 return 1;
             }
 
-            StringBuilder sb = new StringBuilder("可用的公共传送点：\n");
-            warps.keySet().stream().sorted().forEach(name -> sb.append("- ").append(name).append("\n"));
-            context.getSource().sendSuccess(() -> Component.literal(sb.toString()), false);
+            context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.warps.header", ChatFormatting.GREEN), false);
+            warps.keySet().stream().sorted().forEach(name -> {
+                PlayerTeleportData.Location loc = warps.get(name);
+                String dimName = loc.dimension().location().getPath();
+                context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.warps.entry", ChatFormatting.AQUA, name, dimName, (int)loc.pos().x(), (int)loc.pos().y(), (int)loc.pos().z()), false);
+            });
 
         } catch (Exception e) {
-            context.getSource().sendFailure(Component.literal("获取列表失败: " + e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
         }
         return 1;
     }
@@ -119,7 +122,7 @@ public class WarpCommands {
                 PlayerTeleportData.Location warpLoc = warps.get(warpName);
 
                 if (warpLoc == null) {
-                    player.sendSystemMessage(Component.literal("未找到名为 '" + warpName + "' 的公共传送点。"));
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.warp.not_found", ChatFormatting.RED, warpName));
                     return;
                 }
 
@@ -131,7 +134,7 @@ public class WarpCommands {
 
                 ServerLevel targetLevel = player.getServer().getLevel(warpLoc.dimension());
                 if (targetLevel == null) {
-                    player.sendSystemMessage(Component.literal("无法找到传送点所在的目标维度。"));
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.warp.dimension_not_found", ChatFormatting.RED));
                     return;
                 }
 
@@ -143,11 +146,11 @@ public class WarpCommands {
 
                 player.getServer().execute(() -> {
                     player.teleportTo(targetLevel, warpLoc.pos().x, warpLoc.pos().y, warpLoc.pos().z, player.getYRot(), player.getXRot());
-                    player.sendSystemMessage(Component.literal("已将您传送至 '" + warpName + "'。"));
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.warp.success", ChatFormatting.GREEN, warpName));
                 });
 
             } catch (Exception e) {
-                context.getSource().sendFailure(Component.literal("传送失败: " + e.getMessage()));
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
             }
         });
         return 1;
@@ -158,7 +161,7 @@ public class WarpCommands {
             long timeSinceLast = (System.currentTimeMillis() - data.getLastWarpTeleportTime()) / 1000;
             int cooldown = Config.WARP_COOLDOWN.get();
             if (timeSinceLast < cooldown) {
-                player.sendSystemMessage(Component.literal("此命令正在冷却中，请等待 " + (cooldown - timeSinceLast) + " 秒。"));
+                player.sendSystemMessage(Localization.getComponent("iridium.command.generic.cooldown", ChatFormatting.YELLOW, (cooldown - timeSinceLast)));
                 return false;
             }
             return true;
@@ -168,7 +171,7 @@ public class WarpCommands {
     private static boolean checkXpCost(ServerPlayer player) {
         int cost = Config.WARP_XP_COST.get();
         if (player.experienceLevel < cost) {
-            player.sendSystemMessage(Component.literal("经验不足！需要 " + cost + " 级经验。"));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.generic.xp_insufficient", ChatFormatting.YELLOW, cost));
             return false;
         }
         return true;

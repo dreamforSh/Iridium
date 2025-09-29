@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.xinian.config.Config;
 import com.xinian.capability.TeleportCapability;
 import com.xinian.utils.Localization;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -43,18 +44,18 @@ public class TpaCommands {
             ServerPlayer target = EntityArgument.getPlayer(context, "target");
 
             if (requester == target) {
-                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.self_request"));
+                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.self_request", ChatFormatting.RED));
                 return 0;
             }
 
             target.getCapability(TeleportCapability.INSTANCE).ifPresent(data -> {
                 data.setTeleportRequester(requester.getUUID());
                 data.setTeleportRequestTime(System.currentTimeMillis());
-                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.request_sent", target.getName().getString()));
-                target.sendSystemMessage(Localization.getComponent("iridium.command.tpa.request_received", requester.getName().getString(), Config.TPA_REQUEST_TIMEOUT.get()));
+                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.request_sent", ChatFormatting.GREEN, target.getName().getString()));
+                target.sendSystemMessage(Localization.getComponent("iridium.command.tpa.request_received", ChatFormatting.YELLOW, requester.getName().getString(), Config.TPA_REQUEST_TIMEOUT.get()));
             });
         } catch (Exception e) {
-            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
         }
         return 1;
     }
@@ -66,7 +67,7 @@ public class TpaCommands {
                 accepter.getCapability(TeleportCapability.INSTANCE).ifPresent(accepterData -> {
                     UUID requesterUUID = accepterData.getTeleportRequester();
                     if (requesterUUID == null) {
-                        accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.no_pending_request"));
+                        accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.no_pending_request", ChatFormatting.RED));
                         return;
                     }
 
@@ -75,10 +76,10 @@ public class TpaCommands {
                         long timeSinceRequest = (System.currentTimeMillis() - accepterData.getTeleportRequestTime()) / 1000;
                         if (timeSinceRequest > timeout) {
                             accepterData.setTeleportRequester(null);
-                            accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.request_expired"));
+                            accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.request_expired", ChatFormatting.RED));
                             ServerPlayer requester = context.getSource().getServer().getPlayerList().getPlayer(requesterUUID);
                             if (requester != null) {
-                                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_request_expired", accepter.getName().getString()));
+                                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_request_expired", ChatFormatting.RED, accepter.getName().getString()));
                             }
                             return;
                         }
@@ -86,7 +87,7 @@ public class TpaCommands {
 
                     ServerPlayer requester = context.getSource().getServer().getPlayerList().getPlayer(requesterUUID);
                     if (requester == null) {
-                        accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_offline"));
+                        accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_offline", ChatFormatting.RED));
                         accepterData.setTeleportRequester(null);
                         return;
                     }
@@ -96,15 +97,15 @@ public class TpaCommands {
                             long timeSinceLast = (System.currentTimeMillis() - requesterData.getLastTpaTeleportTime()) / 1000;
                             int cooldown = Config.TPA_COOLDOWN.get();
                             if (cooldown > 0 && timeSinceLast < cooldown) {
-                                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_cooldown"));
-                                accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_cooldown_target", requester.getName().getString()));
+                                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_cooldown", ChatFormatting.YELLOW));
+                                accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_cooldown_target", ChatFormatting.YELLOW, requester.getName().getString()));
                                 return;
                             }
 
                             int cost = Config.TPA_XP_COST.get();
                             if (cost > 0 && requester.experienceLevel < cost) {
-                                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_xp_insufficient"));
-                                accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_xp_insufficient_target", requester.getName().getString()));
+                                requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_xp_insufficient", ChatFormatting.YELLOW));
+                                accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.requester_xp_insufficient_target", ChatFormatting.YELLOW, requester.getName().getString()));
                                 return;
                             }
                         }
@@ -118,13 +119,13 @@ public class TpaCommands {
 
                         context.getSource().getServer().execute(() -> {
                             requester.teleportTo(accepter.serverLevel(), accepter.getX(), accepter.getY(), accepter.getZ(), accepter.getYRot(), accepter.getXRot());
-                            requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.accepted_requester", accepter.getName().getString()));
-                            accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.accepted_accepter", requester.getName().getString()));
+                            requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.accepted_requester", ChatFormatting.GREEN, accepter.getName().getString()));
+                            accepter.sendSystemMessage(Localization.getComponent("iridium.command.tpa.accepted_accepter", ChatFormatting.GREEN, requester.getName().getString()));
                         });
                     });
                 });
             } catch (Exception e) {
-                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
             }
         });
         return 1;
@@ -136,7 +137,7 @@ public class TpaCommands {
             denier.getCapability(TeleportCapability.INSTANCE).ifPresent(data -> {
                 UUID requesterUUID = data.getTeleportRequester();
                 if (requesterUUID == null) {
-                    denier.sendSystemMessage(Localization.getComponent("iridium.command.tpa.no_pending_request"));
+                    denier.sendSystemMessage(Localization.getComponent("iridium.command.tpa.no_pending_request", ChatFormatting.RED));
                     return;
                 }
 
@@ -144,12 +145,12 @@ public class TpaCommands {
 
                 ServerPlayer requester = context.getSource().getServer().getPlayerList().getPlayer(requesterUUID);
                 if (requester != null) {
-                    requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.denied_requester", denier.getName().getString()));
+                    requester.sendSystemMessage(Localization.getComponent("iridium.command.tpa.denied_requester", ChatFormatting.RED, denier.getName().getString()));
                 }
-                denier.sendSystemMessage(Localization.getComponent("iridium.command.tpa.denied_denier"));
+                denier.sendSystemMessage(Localization.getComponent("iridium.command.tpa.denied_denier", ChatFormatting.RED));
             });
         } catch (Exception e) {
-            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
         }
         return 1;
     }

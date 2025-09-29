@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.xinian.config.Config;
 import com.xinian.utils.Localization;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -28,12 +29,12 @@ public class FeedCommand {
             player.getFoodData().setFoodLevel(20);
             player.getFoodData().setSaturation(20.0F); // Max saturation
 
-            player.sendSystemMessage(Localization.getComponent("iridium.command.feed.success"));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.feed.success", ChatFormatting.GREEN));
 
             return 1;
 
         } catch (Exception e) {
-            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
             return 0;
         }
     }

@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.xinian.command.CommandRegistry.CommandInfo;
 import com.xinian.utils.Localization;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 
@@ -22,7 +23,7 @@ public class HelpCommand {
 
     private static int execute(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
-        source.sendSuccess(() -> Localization.getComponent("iridium.command.help.title"), false);
+        source.sendSuccess(() -> Localization.getComponent("iridium.command.help.title", ChatFormatting.GREEN), false);
 
         // 获取所有注册的命令信息
         Map<String, CommandInfo> commandInfos = CommandRegistry.getCommandInfos();
@@ -33,8 +34,10 @@ public class HelpCommand {
             .forEach(info -> {
                 // 显示命令名称、描述和权限级别
                 source.sendSuccess(() -> Localization.getComponent("iridium.command.help.entry",
+                    ChatFormatting.AQUA,
                     info.name(),
                     Localization.getComponent(info.descriptionKey()).getString(),
+                    ChatFormatting.GRAY,
                     info.permissionLevel()
                 ), false);
             });
