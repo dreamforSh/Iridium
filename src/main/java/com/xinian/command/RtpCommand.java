@@ -8,13 +8,11 @@ import com.xinian.utils.Localization;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Material;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.Random;
@@ -25,6 +23,8 @@ public class RtpCommand {
     private static final Random RANDOM = new Random();
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("rtp", "iridium.command.rtp.description", 0);
+
         dispatcher.register(Commands.literal("rtp")
             .requires(source -> source.hasPermission(0))
             .executes(RtpCommand::execute)
@@ -68,7 +68,7 @@ public class RtpCommand {
 
                     context.getSource().getServer().execute(() -> {
                         player.teleportTo(targetLevel, safePos.getX() + 0.5, safePos.getY(), safePos.getZ() + 0.5, player.getYRot(), player.getXRot());
-                        player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.teleported", safePos.getX(), safePos.getY(), safePos.getZ()));
+                        player.sendSystemMessage(Localization.getComponent("iridium.command.rtp.success", safePos.getX(), safePos.getY(), safePos.getZ()));
                     });
                 });
 
@@ -129,17 +129,17 @@ public class RtpCommand {
         BlockState headBlock = level.getBlockState(pos.above());
         BlockState groundBlock = level.getBlockState(pos.below());
 
-        boolean isGroundSafe = groundBlock.blocksMotion() &&
+        boolean isGroundSafe = groundBlock.isCollisionShapeFullBlock(level, pos.below()) &&
                                !groundBlock.is(Blocks.LAVA) &&
                                !groundBlock.is(Blocks.FIRE) &&
                                !groundBlock.is(Blocks.CACTUS) &&
                                !groundBlock.is(Blocks.MAGMA_BLOCK) &&
                                !groundBlock.is(BlockTags.LEAVES);
 
-        boolean isFeetSpaceClear = feetBlock.isAir() || feetBlock.getMaterial().isReplaceable();
-        boolean isHeadSpaceClear = headBlock.isAir() || headBlock.getMaterial().isReplaceable();
+        boolean isFeetSpaceClear = feetBlock.isAir() || feetBlock.canBeReplaced();
+        boolean isHeadSpaceClear = headBlock.isAir() || headBlock.canBeReplaced();
 
-        boolean isNotLiquidAtFeet = feetBlock.getMaterial() != Material.WATER && feetBlock.getMaterial() != Material.LAVA;
+        boolean isNotLiquidAtFeet = !feetBlock.is(Blocks.WATER) && !feetBlock.is(Blocks.LAVA);
 
         return isGroundSafe && isFeetSpaceClear && isHeadSpaceClear && isNotLiquidAtFeet;
     }

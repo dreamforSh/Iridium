@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerPlayer;
 public class FlyCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("fly", "iridium.command.fly.description", Config.FLY_PERMISSION_LEVEL.get());
+
         dispatcher.register(Commands.literal("fly")
             .requires(source -> source.hasPermission(Config.FLY_PERMISSION_LEVEL.get()))
             .executes(FlyCommand::toggleFlight)

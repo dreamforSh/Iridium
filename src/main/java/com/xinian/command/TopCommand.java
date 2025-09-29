@@ -16,6 +16,8 @@ import java.util.concurrent.CompletableFuture;
 public class TopCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("top", "iridium.command.top.description", Config.TOP_PERMISSION_LEVEL.get());
+
         dispatcher.register(Commands.literal("top")
             .requires(source -> source.hasPermission(Config.TOP_PERMISSION_LEVEL.get()))
             .executes(TopCommand::execute)

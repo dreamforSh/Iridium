@@ -12,6 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 public class SuicideCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("suicide", "iridium.command.suicide.description", 0);
+
         dispatcher.register(Commands.literal("suicide")
             .requires(source -> source.hasPermission(0))
             .executes(SuicideCommand::execute)

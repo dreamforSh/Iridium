@@ -12,7 +12,7 @@ public class Config {
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
     // --- Permissions ---
-    public static final ForgeConfigSpec.IntValue TP_PERMISSION_LEVEL, FLY_PERMISSION_LEVEL, GOD_PERMISSION_LEVEL, HEAL_PERMISSION_LEVEL, FEED_PERMISSION_LEVEL, TOP_PERMISSION_LEVEL;
+    public static final ForgeConfigSpec.IntValue TP_PERMISSION_LEVEL, FLY_PERMISSION_LEVEL, GOD_PERMISSION_LEVEL, HEAL_PERMISSION_LEVEL, FEED_PERMISSION_LEVEL, TOP_PERMISSION_LEVEL, BACK_PERMISSION_LEVEL;
 
     // --- Cooldowns ---
     public static final ForgeConfigSpec.IntValue HOME_COOLDOWN, BACK_COOLDOWN, TPA_COOLDOWN, RTP_COOLDOWN, SPAWN_COOLDOWN, WARP_COOLDOWN, SUICIDE_COOLDOWN, TOP_COOLDOWN;
@@ -34,6 +34,7 @@ public class Config {
         HEAL_PERMISSION_LEVEL = BUILDER.comment("Permission level for /heal command.").defineInRange("healPermissionLevel", 2, 0, 4);
         FEED_PERMISSION_LEVEL = BUILDER.comment("Permission level for /feed command.").defineInRange("feedPermissionLevel", 2, 0, 4);
         TOP_PERMISSION_LEVEL = BUILDER.comment("Permission level for /top command.").defineInRange("topPermissionLevel", 2, 0, 4);
+        BACK_PERMISSION_LEVEL = BUILDER.comment("Permission level for /back command.").defineInRange("backPermissionLevel", 2, 0, 4);
         BUILDER.pop();
 
         BUILDER.comment("Cooldown Settings").push("cooldowns");

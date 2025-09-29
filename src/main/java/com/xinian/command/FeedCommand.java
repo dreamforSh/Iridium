@@ -12,6 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 public class FeedCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("feed", "iridium.command.feed.description", Config.FEED_PERMISSION_LEVEL.get());
+
         dispatcher.register(Commands.literal("feed")
             .requires(source -> source.hasPermission(Config.FEED_PERMISSION_LEVEL.get()))
             .executes(FeedCommand::feedPlayer)

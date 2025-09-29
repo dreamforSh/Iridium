@@ -9,7 +9,6 @@ import com.xinian.utils.Localization;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -30,6 +29,9 @@ public class SpawnCommand {
     private static final File SPAWN_FILE = new File("F:/doc/Iridium/spawn_location.properties");
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("setspawn", "iridium.command.setspawn.description", 2);
+        CommandRegistry.registerCommandInfo("spawn", "iridium.command.spawn.description", 0);
+
         dispatcher.register(Commands.literal("setspawn")
             .requires(source -> source.hasPermission(2))
             .executes(SpawnCommand::setSpawn)
@@ -48,9 +50,9 @@ public class SpawnCommand {
 
             saveSpawnLocation(location);
 
-            player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.set_success"));
+            player.sendSystemMessage(Localization.getComponent("iridium.command.setspawn.success"));
         } catch (Exception e) {
-            context.getSource().sendFailure(Localization.getComponent("iridium.command.spawn.set_failure", e.getMessage()));
+            context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", e.getMessage()));
         }
         return 1;
     }
@@ -75,7 +77,7 @@ public class SpawnCommand {
                 PlayerTeleportData.Location spawnLoc = spawnLocOpt.get();
                 ServerLevel targetLevel = player.getServer().getLevel(spawnLoc.dimension());
                 if (targetLevel == null) {
-                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.no_target_dimension"));
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.dimension_not_found"));
                     return;
                 }
 
@@ -87,7 +89,7 @@ public class SpawnCommand {
 
                 player.getServer().execute(() -> {
                     player.teleportTo(targetLevel, spawnLoc.pos().x, spawnLoc.pos().y, spawnLoc.pos().z, player.getYRot(), player.getXRot());
-                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.teleported"));
+                    player.sendSystemMessage(Localization.getComponent("iridium.command.spawn.success"));
                 });
 
             } catch (Exception e) {

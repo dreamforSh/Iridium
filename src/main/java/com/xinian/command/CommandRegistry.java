@@ -10,12 +10,39 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * The main registry for all commands in the mod.
  * This class is responsible for calling the register methods of all individual command classes.
  */
 @Mod.EventBusSubscriber(modid = Iridium.MODID)
 public class CommandRegistry {
+
+    // Record to hold command information
+    public record CommandInfo(String name, String descriptionKey, int permissionLevel) {}
+
+    private static final Map<String, CommandInfo> COMMAND_INFOS = new HashMap<>();
+
+    /**
+     * Registers command information.
+     * @param name The name of the command (e.g., "home", "rtp").
+     * @param descriptionKey The i18n key for the command's description.
+     * @param permissionLevel The required permission level for the command.
+     */
+    public static void registerCommandInfo(String name, String descriptionKey, int permissionLevel) {
+        COMMAND_INFOS.put(name, new CommandInfo(name, descriptionKey, permissionLevel));
+    }
+
+    /**
+     * Returns an unmodifiable map of all registered command infos.
+     * @return A map of command names to CommandInfo objects.
+     */
+    public static Map<String, CommandInfo> getCommandInfos() {
+        return Collections.unmodifiableMap(COMMAND_INFOS);
+    }
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
@@ -35,6 +62,7 @@ public class CommandRegistry {
         SuicideCommand.register(dispatcher);
         TopCommand.register(dispatcher);
         FeedCommand.register(dispatcher);
+        HelpCommand.register(dispatcher); // Add HelpCommand registration
     }
 
     /**

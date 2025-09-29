@@ -12,6 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 public class GodCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("god", "iridium.command.god.description", Config.GOD_PERMISSION_LEVEL.get());
+
         dispatcher.register(Commands.literal("god")
             .requires(source -> source.hasPermission(Config.GOD_PERMISSION_LEVEL.get()))
             .executes(GodCommand::toggleGodMode)

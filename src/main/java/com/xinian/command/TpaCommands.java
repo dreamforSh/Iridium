@@ -17,6 +17,10 @@ import java.util.concurrent.CompletableFuture;
 public class TpaCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("tpa", "iridium.command.tpa.description", 0);
+        CommandRegistry.registerCommandInfo("tpaccept", "iridium.command.tpaccept.description", 0);
+        CommandRegistry.registerCommandInfo("tpdeny", "iridium.command.tpdeny.description", 0);
+
         dispatcher.register(Commands.literal("tpa")
             .requires(source -> source.hasPermission(0))
             .then(Commands.argument("target", EntityArgument.player()).executes(TpaCommands::teleportRequest))

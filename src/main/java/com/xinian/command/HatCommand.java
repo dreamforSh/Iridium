@@ -12,6 +12,8 @@ import net.minecraft.world.item.ItemStack;
 public class HatCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("hat", "iridium.command.hat.description", 0);
+
         dispatcher.register(Commands.literal("hat")
             .requires(source -> source.hasPermission(0))
             .executes(HatCommand::execute)

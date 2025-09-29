@@ -31,6 +31,11 @@ public class WarpCommands {
     private static final File WARPS_FILE = new File("F:/doc/Iridium/warps.properties");
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("setwarp", "iridium.command.setwarp.description", 2);
+        CommandRegistry.registerCommandInfo("delwarp", "iridium.command.delwarp.description", 2);
+        CommandRegistry.registerCommandInfo("warp", "iridium.command.warp.description", 0);
+        CommandRegistry.registerCommandInfo("warps", "iridium.command.warps.description", 0);
+
         dispatcher.register(Commands.literal("setwarp")
             .requires(source -> source.hasPermission(2))
             .then(Commands.argument("name", StringArgumentType.word()).executes(WarpCommands::setWarp))

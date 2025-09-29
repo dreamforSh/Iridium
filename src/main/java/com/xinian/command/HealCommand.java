@@ -12,6 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 public class HealCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandRegistry.registerCommandInfo("heal", "iridium.command.heal.description", Config.HEAL_PERMISSION_LEVEL.get());
+
         dispatcher.register(Commands.literal("heal")
             .requires(source -> source.hasPermission(Config.HEAL_PERMISSION_LEVEL.get()))
             .executes(HealCommand::healPlayer)
