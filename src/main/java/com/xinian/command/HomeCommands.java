@@ -27,7 +27,7 @@ public class HomeCommands {
         CommandRegistry.registerCommandInfo("sethome", "iridium.command.sethome.description", 0);
         CommandRegistry.registerCommandInfo("home", "iridium.command.home.description", 0);
         CommandRegistry.registerCommandInfo("delhome", "iridium.command.delhome.description", 0);
-        CommandRegistry.registerCommandInfo("listhomes", "iridium.command.listhomes.description", 0);
+        CommandRegistry.registerCommandInfo("home list", "iridium.command.homelist.description", 0);
 
         dispatcher.register(Commands.literal("sethome")
             .requires(source -> source.hasPermission(0))
@@ -37,16 +37,12 @@ public class HomeCommands {
         dispatcher.register(Commands.literal("home")
             .requires(source -> source.hasPermission(0))
             .then(Commands.argument("name", StringArgumentType.word()).executes(HomeCommands::teleportHome))
+            .then(Commands.literal("list").executes(HomeCommands::listHomes))
         );
 
         dispatcher.register(Commands.literal("delhome")
             .requires(source -> source.hasPermission(0))
             .then(Commands.argument("name", StringArgumentType.word()).executes(HomeCommands::deleteHome))
-        );
-
-        dispatcher.register(Commands.literal("listhomes")
-            .requires(source -> source.hasPermission(0))
-            .executes(HomeCommands::listHomes)
         );
     }
 
@@ -140,14 +136,13 @@ public class HomeCommands {
             player.getCapability(TeleportCapability.INSTANCE).ifPresent(data -> {
                 Map<String, PlayerTeleportData.Location> homes = data.getHomes();
                 if (homes.isEmpty()) {
-                    context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.listhomes.no_homes", ChatFormatting.RED), false);
+                    context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.homelist.no_homes", ChatFormatting.RED), false);
                     return;
                 }
-                context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.listhomes.header", ChatFormatting.GREEN), false);
+                context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.homelist.header", ChatFormatting.GREEN), false);
                 homes.forEach((name, loc) -> {
                     String dimName = loc.dimension().location().getPath();
                     
-                    // Home Name Component (Clickable to teleport, Hover for info)
                     MutableComponent hoverText = Component.literal("Dimension: " + dimName + "\n")
                         .append(String.format("Coords: (%.0f, %.0f, %.0f)", loc.pos().x(), loc.pos().y(), loc.pos().z()));
                     hoverText.setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY));
@@ -158,21 +153,16 @@ public class HomeCommands {
                         .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hoverText));
                     MutableComponent homeNameComponent = Component.literal(name).setStyle(homeNameStyle);
 
-                    // Teleport Button (Optional, can be combined with homeNameComponent)
-                    Style teleportButtonStyle = Style.EMPTY
+                    MutableComponent teleportButton = Component.literal(" [Teleport]").setStyle(Style.EMPTY
                         .withColor(ChatFormatting.GREEN)
                         .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/home " + name))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to teleport to " + name)));
-                    MutableComponent teleportButton = Component.literal(" [Teleport]").setStyle(teleportButtonStyle);
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to teleport to " + name))));
 
-                    // Delete Button
-                    Style deleteButtonStyle = Style.EMPTY
+                    MutableComponent deleteButton = Component.literal(" [Delete]").setStyle(Style.EMPTY
                         .withColor(ChatFormatting.RED)
                         .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/delhome " + name))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to delete " + name)));
-                    MutableComponent deleteButton = Component.literal(" [Delete]").setStyle(deleteButtonStyle);
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to delete " + name))));
 
-                    // Combine components
                     MutableComponent dashComponent = Component.literal("- ");
                     dashComponent.setStyle(Style.EMPTY.withColor(ChatFormatting.WHITE));
 

@@ -22,6 +22,7 @@ public class Config {
 
     // --- TPA Settings ---
     public static final ForgeConfigSpec.IntValue TPA_REQUEST_TIMEOUT;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_TPACCEPT_TPDENY;
 
     // --- RTP Settings ---
     public static final ForgeConfigSpec.IntValue RTP_MAX_RANGE, RTP_MIN_RANGE;
@@ -61,6 +62,7 @@ public class Config {
 
         BUILDER.comment("TPA Specific Settings").push("tpa");
         TPA_REQUEST_TIMEOUT = BUILDER.comment("Time in seconds before a TPA request expires.").defineInRange("requestTimeout", 60, 0, Integer.MAX_VALUE);
+        ENABLE_TPACCEPT_TPDENY = BUILDER.comment("Enable or disable /tpaccept and /tpdeny commands.").define("enableTpAcceptTpDeny", true);
         BUILDER.pop();
 
         BUILDER.comment("Random Teleport (RTP) Settings").push("rtp");

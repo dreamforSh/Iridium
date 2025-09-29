@@ -21,6 +21,12 @@ public class PlayerTeleportData {
     private UUID teleportRequester;
     private long teleportRequestTime;
 
+    // New fields for /tpahere functionality
+    private boolean isTpaHereRequest; // true for /tpahere, false for /tpa
+    private double requesterX, requesterY, requesterZ;
+    private float requesterYRot, requesterXRot;
+    private ResourceKey<Level> requesterDimension;
+
     // Cooldown timestamps
     private long lastHomeTeleportTime;
     private long lastBackTeleportTime;
@@ -39,9 +45,41 @@ public class PlayerTeleportData {
     @Nullable public Location getLastPosition() { return lastPosition; }
     public void setLastPosition(@Nullable Location lastPosition) { this.lastPosition = lastPosition; }
     @Nullable public UUID getTeleportRequester() { return teleportRequester; }
-    public void setTeleportRequester(@Nullable UUID teleportRequester) { this.teleportRequester = teleportRequester; }
+    public void setTeleportRequester(@Nullable UUID teleportRequester) {
+        this.teleportRequester = teleportRequester;
+        // Reset /tpahere related data when the request is cleared
+        if (teleportRequester == null) {
+            this.teleportRequestTime = 0;
+            this.isTpaHereRequest = false;
+            this.requesterX = 0;
+            this.requesterY = 0;
+            this.requesterZ = 0;
+            this.requesterYRot = 0;
+            this.requesterXRot = 0;
+            this.requesterDimension = Level.OVERWORLD; // Default to overworld
+        }
+    }
     public long getTeleportRequestTime() { return teleportRequestTime; }
     public void setTeleportRequestTime(long time) { this.teleportRequestTime = time; }
+
+    // Getters and Setters for new /tpahere fields
+    public void setTeleportRequestType(boolean isTpaHereRequest) { this.isTpaHereRequest = isTpaHereRequest; }
+    public boolean isTpaHereRequest() { return isTpaHereRequest; }
+    public void setRequesterLocation(double x, double y, double z, float yRot, float xRot, ResourceKey<Level> dimension) {
+        this.requesterX = x;
+        this.requesterY = y;
+        this.requesterZ = z;
+        this.requesterYRot = yRot;
+        this.requesterXRot = xRot;
+        this.requesterDimension = dimension;
+    }
+    public double getRequesterX() { return requesterX; }
+    public double getRequesterY() { return requesterY; }
+    public double getRequesterZ() { return requesterZ; }
+    public float getRequesterYRot() { return requesterYRot; }
+    public float getRequesterXRot() { return requesterXRot; }
+    public ResourceKey<Level> getRequesterDimension() { return requesterDimension; }
+
     public long getLastHomeTeleportTime() { return lastHomeTeleportTime; }
     public void setLastHomeTeleportTime(long time) { this.lastHomeTeleportTime = time; }
     public long getLastBackTeleportTime() { return lastBackTeleportTime; }
@@ -70,6 +108,14 @@ public class PlayerTeleportData {
         if (teleportRequester != null) {
             nbt.putUUID("teleportRequester", teleportRequester);
             nbt.putLong("teleportRequestTime", teleportRequestTime);
+            // Save new /tpahere fields
+            nbt.putBoolean("isTpaHereRequest", isTpaHereRequest);
+            nbt.putDouble("requesterX", requesterX);
+            nbt.putDouble("requesterY", requesterY);
+            nbt.putDouble("requesterZ", requesterZ);
+            nbt.putFloat("requesterYRot", requesterYRot);
+            nbt.putFloat("requesterXRot", requesterXRot);
+            nbt.putString("requesterDimension", requesterDimension.location().toString());
         }
 
         nbt.putLong("lastHomeTeleportTime", lastHomeTeleportTime);
@@ -92,8 +138,29 @@ public class PlayerTeleportData {
         }
 
         this.lastPosition = nbt.contains("lastPosition") ? loadLocation(nbt.getCompound("lastPosition")) : null;
+
         this.teleportRequester = nbt.hasUUID("teleportRequester") ? nbt.getUUID("teleportRequester") : null;
-        this.teleportRequestTime = nbt.getLong("teleportRequestTime");
+        if (this.teleportRequester != null) {
+            this.teleportRequestTime = nbt.getLong("teleportRequestTime");
+            // Load new /tpahere fields (with defaults for backward compatibility)
+            this.isTpaHereRequest = nbt.getBoolean("isTpaHereRequest");
+            this.requesterX = nbt.getDouble("requesterX");
+            this.requesterY = nbt.getDouble("requesterY");
+            this.requesterZ = nbt.getDouble("requesterZ");
+            this.requesterYRot = nbt.getFloat("requesterYRot");
+            this.requesterXRot = nbt.getFloat("requesterXRot");
+            this.requesterDimension = nbt.contains("requesterDimension") ? ResourceKey.create(Registries.DIMENSION, new ResourceLocation(nbt.getString("requesterDimension"))) : Level.OVERWORLD;
+        } else {
+            // Ensure these are reset if no requester is loaded
+            this.teleportRequestTime = 0;
+            this.isTpaHereRequest = false;
+            this.requesterX = 0;
+            this.requesterY = 0;
+            this.requesterZ = 0;
+            this.requesterYRot = 0;
+            this.requesterXRot = 0;
+            this.requesterDimension = Level.OVERWORLD;
+        }
 
         this.lastHomeTeleportTime = nbt.getLong("lastHomeTeleportTime");
         this.lastBackTeleportTime = nbt.getLong("lastBackTeleportTime");

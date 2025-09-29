@@ -43,7 +43,12 @@ public class TpCommands {
                     .then(Commands.argument("yRot", RotationArgument.rotation())
                         .then(Commands.argument("xRot", RotationArgument.rotation())
                             .executes(TpCommands::teleportTargetToPosWithRotation)))))
-            .then(Commands.literal("back").executes(TpCommands::teleportBack))
+        );
+
+        // Register top-level /back command
+        dispatcher.register(Commands.literal("back")
+            .requires(source -> source.hasPermission(Config.BACK_PERMISSION_LEVEL.get()))
+            .executes(TpCommands::backCommand)
         );
     }
 
@@ -149,7 +154,7 @@ public class TpCommands {
         return 1;
     }
 
-    private static int teleportBack(CommandContext<CommandSourceStack> context) {
+    private static int backCommand(CommandContext<CommandSourceStack> context) {
         CompletableFuture.runAsync(() -> {
             try {
                 ServerPlayer player = context.getSource().getPlayerOrException();
@@ -185,7 +190,7 @@ public class TpCommands {
                         player.giveExperienceLevels(-Config.BACK_XP_COST.get());
                         data.setLastBackTeleportTime(System.currentTimeMillis());
                     }
-                    data.setLastPosition(null);
+                    data.setLastPosition(null); // Clear last position after successful back teleport
 
                     teleportPlayer(player, targetLevel, lastLoc.pos().x, lastLoc.pos().y, lastLoc.pos().z, player.getYRot(), player.getXRot());
                     player.sendSystemMessage(Localization.getComponent("iridium.command.back.success", ChatFormatting.GREEN));
