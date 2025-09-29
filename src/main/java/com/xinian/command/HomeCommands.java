@@ -11,6 +11,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -142,7 +146,41 @@ public class HomeCommands {
                 context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.listhomes.header", ChatFormatting.GREEN), false);
                 homes.forEach((name, loc) -> {
                     String dimName = loc.dimension().location().getPath();
-                    context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.listhomes.entry", ChatFormatting.AQUA, name, dimName, (int)loc.pos().x(), (int)loc.pos().y(), (int)loc.pos().z()), false);
+                    
+                    // Home Name Component (Clickable to teleport, Hover for info)
+                    MutableComponent hoverText = Component.literal("Dimension: " + dimName + "\n")
+                        .append(String.format("Coords: (%.0f, %.0f, %.0f)", loc.pos().x(), loc.pos().y(), loc.pos().z()));
+                    hoverText.setStyle(Style.EMPTY.withColor(ChatFormatting.GRAY));
+
+                    Style homeNameStyle = Style.EMPTY
+                        .withColor(ChatFormatting.AQUA)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/home " + name))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hoverText));
+                    MutableComponent homeNameComponent = Component.literal(name).setStyle(homeNameStyle);
+
+                    // Teleport Button (Optional, can be combined with homeNameComponent)
+                    Style teleportButtonStyle = Style.EMPTY
+                        .withColor(ChatFormatting.GREEN)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/home " + name))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to teleport to " + name)));
+                    MutableComponent teleportButton = Component.literal(" [Teleport]").setStyle(teleportButtonStyle);
+
+                    // Delete Button
+                    Style deleteButtonStyle = Style.EMPTY
+                        .withColor(ChatFormatting.RED)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/delhome " + name))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to delete " + name)));
+                    MutableComponent deleteButton = Component.literal(" [Delete]").setStyle(deleteButtonStyle);
+
+                    // Combine components
+                    MutableComponent dashComponent = Component.literal("- ");
+                    dashComponent.setStyle(Style.EMPTY.withColor(ChatFormatting.WHITE));
+
+                    context.getSource().sendSuccess(() -> Component.empty()
+                        .append(dashComponent)
+                        .append(homeNameComponent)
+                        .append(teleportButton)
+                        .append(deleteButton), false);
                 });
             });
         } catch (Exception e) {
