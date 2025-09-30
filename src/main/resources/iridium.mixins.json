@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "iridium.refmap.json",
   "mixins": [
+    "TeleportCommandMixin"
   ],
   "client": [
   ],

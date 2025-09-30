@@ -2,6 +2,7 @@ package com.xinian;
 
 import com.mojang.logging.LogUtils;
 import com.xinian.config.Config;
+import com.xinian.network.NetworkHandler;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -22,7 +23,7 @@ public class Iridium {
 
     public static final String MODID = "iridium";
     public static final String NAME = "Iridium";
-    public static final String VERSION = "0.1.8";
+    public static final String VERSION = "0.2.0";
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -47,5 +48,7 @@ public class Iridium {
 
     private void commonSetup(final FMLCommonSetupEvent event) {
         LOGGER.info("Loading {} version {}", NAME, VERSION);
+        // Register our network handler
+        NetworkHandler.register();
     }
 }

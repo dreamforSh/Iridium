@@ -12,6 +12,10 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -36,7 +40,7 @@ public class WarpCommands {
         CommandRegistry.registerCommandInfo("setwarp", "iridium.command.setwarp.description", 2);
         CommandRegistry.registerCommandInfo("delwarp", "iridium.command.delwarp.description", 2);
         CommandRegistry.registerCommandInfo("warp", "iridium.command.warp.description", 0);
-        CommandRegistry.registerCommandInfo("warps", "iridium.command.warps.description", 0);
+        CommandRegistry.registerCommandInfo("warp list", "iridium.command.warplist.description", 0);
 
         dispatcher.register(Commands.literal("setwarp")
             .requires(source -> source.hasPermission(2))
@@ -51,11 +55,7 @@ public class WarpCommands {
         dispatcher.register(Commands.literal("warp")
             .requires(source -> source.hasPermission(0))
             .then(Commands.argument("name", StringArgumentType.word()).executes(WarpCommands::teleportToWarp))
-        );
-
-        dispatcher.register(Commands.literal("warps")
-            .requires(source -> source.hasPermission(0))
-            .executes(WarpCommands::listWarps)
+            .then(Commands.literal("list").executes(WarpCommands::listWarps))
         );
     }
 
@@ -105,7 +105,33 @@ public class WarpCommands {
             warps.keySet().stream().sorted().forEach(name -> {
                 PlayerTeleportData.Location loc = warps.get(name);
                 String dimName = loc.dimension().location().getPath();
-                context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.warps.entry", ChatFormatting.AQUA, name, dimName, (int)loc.pos().x(), (int)loc.pos().y(), (int)loc.pos().z()), false);
+                String coords = String.format(" (%.0f, %.0f, %.0f)", loc.pos().x(), loc.pos().y(), loc.pos().z());
+
+                MutableComponent combinedWarpInfo = Component.literal(name)
+                    .withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(" [" + dimName + coords + "]").withStyle(ChatFormatting.GRAY));
+
+                MutableComponent hoverText = Component.literal("Dimension: " + dimName + "\n")
+                    .append(String.format("Coords: (%.0f, %.0f, %.0f)", loc.pos().x(), loc.pos().y(), loc.pos().z()))
+                    .append(Component.literal("\nClick to teleport to " + name).withStyle(ChatFormatting.GREEN));
+
+                combinedWarpInfo.setStyle(combinedWarpInfo.getStyle()
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/warp " + name))
+                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hoverText)));
+
+                MutableComponent deleteButton = Component.literal(" [DEL]")
+                    .setStyle(Style.EMPTY
+                        .withColor(ChatFormatting.RED)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/delwarp " + name))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Click to delete " + name))));
+
+                MutableComponent dashComponent = Component.literal("- ");
+                dashComponent.setStyle(Style.EMPTY.withColor(ChatFormatting.WHITE));
+
+                context.getSource().sendSuccess(() -> Component.empty()
+                    .append(dashComponent)
+                    .append(combinedWarpInfo)
+                    .append(deleteButton), false);
             });
 
         } catch (Exception e) {

@@ -12,10 +12,15 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.RotationArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.commands.arguments.DimensionArgument;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.core.registries.Registries;
 
 import java.util.Collection;
 import java.util.concurrent.CompletableFuture;
@@ -25,30 +30,58 @@ public class TpCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         CommandRegistry.registerCommandInfo("tp", "iridium.command.tp.description", Config.TP_PERMISSION_LEVEL.get());
         CommandRegistry.registerCommandInfo("back", "iridium.command.back.description", Config.BACK_PERMISSION_LEVEL.get());
+        CommandRegistry.registerCommandInfo("myid", "iridium.command.myid.description", 0); // New command info
 
         dispatcher.register(Commands.literal("tp")
             .requires(source -> source.hasPermission(Config.TP_PERMISSION_LEVEL.get()))
+            // /tp <target_players> ... (teleport target_players to a destination) - Prioritized
+            .then(Commands.argument("target_players", EntityArgument.players())
+                // /tp <target_players> <destination_player>
+                .then(Commands.argument("destination_player", EntityArgument.player())
+                    .executes(TpCommands::teleportTargetToPlayer))
+                // /tp <target_players> <x> <y> <z> [<yRot> <xRot>]
+                .then(Commands.argument("pos", Vec3Argument.vec3())
+                    .executes(TpCommands::teleportTargetToPos)
+                    .then(Commands.argument("yRot", RotationArgument.rotation())
+                        .then(Commands.argument("xRot", RotationArgument.rotation())
+                            .executes(TpCommands::teleportTargetToPosWithRotation))))
+                // /tp <target_players> <dimension> <x> <y> <z> [<yRot> <xRot>]
+                .then(Commands.argument("dimension", DimensionArgument.dimension())
+                    .then(Commands.argument("pos", Vec3Argument.vec3())
+                        .executes(TpCommands::teleportTargetToDimensionPos)
+                        .then(Commands.argument("yRot", RotationArgument.rotation())
+                            .then(Commands.argument("xRot", RotationArgument.rotation())
+                                .executes(TpCommands::teleportTargetToDimensionPosWithRotation))))))
+
+            // /tp <destination_player> (teleport sender to destination_player)
             .then(Commands.argument("destination_player", EntityArgument.player())
                 .executes(TpCommands::teleportSenderToPlayer))
+
+            // /tp <x> <y> <z> [<yRot> <xRot>] (teleport sender to pos)
             .then(Commands.argument("pos", Vec3Argument.vec3())
                 .executes(TpCommands::teleportSenderToPos)
                 .then(Commands.argument("yRot", RotationArgument.rotation())
                     .then(Commands.argument("xRot", RotationArgument.rotation())
                         .executes(TpCommands::teleportSenderToPosWithRotation))))
-            .then(Commands.argument("target_players", EntityArgument.players())
-                .then(Commands.argument("destination_player", EntityArgument.player())
-                    .executes(TpCommands::teleportTargetToPlayer))
+
+            // NEW: /tp myid <x> <y> <z> [<yRot> <xRot>] (teleport sender to pos using 'myid' keyword)
+            .then(Commands.literal("myid")
                 .then(Commands.argument("pos", Vec3Argument.vec3())
-                    .executes(TpCommands::teleportTargetToPos)
+                    .executes(TpCommands::teleportMyIdToPos)
                     .then(Commands.argument("yRot", RotationArgument.rotation())
                         .then(Commands.argument("xRot", RotationArgument.rotation())
-                            .executes(TpCommands::teleportTargetToPosWithRotation)))))
+                            .executes(TpCommands::teleportMyIdToPosWithRotation)))))
         );
 
         // Register top-level /back command
         dispatcher.register(Commands.literal("back")
             .requires(source -> source.hasPermission(Config.BACK_PERMISSION_LEVEL.get()))
             .executes(TpCommands::backCommand)
+        );
+
+        // NEW: Register /myid command
+        dispatcher.register(Commands.literal("myid")
+            .executes(TpCommands::myIdCommand)
         );
     }
 
@@ -154,6 +187,52 @@ public class TpCommands {
         return 1;
     }
 
+    private static int teleportTargetToDimensionPos(CommandContext<CommandSourceStack> context) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                Collection<ServerPlayer> targets = EntityArgument.getPlayers(context, "target_players");
+                ResourceLocation dimensionId = DimensionArgument.getDimension(context, "dimension").dimension().location();
+                ServerLevel targetLevel = context.getSource().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId));
+                if (targetLevel == null) {
+                    context.getSource().sendFailure(Localization.getComponent("iridium.command.tp.dimension_not_found", ChatFormatting.RED, dimensionId.toString()));
+                    return;
+                }
+                Vec3 pos = Vec3Argument.getVec3(context, "pos");
+                for (ServerPlayer targetPlayer : targets) {
+                    teleportPlayer(targetPlayer, targetLevel, pos.x, pos.y, pos.z, targetPlayer.getYRot(), targetPlayer.getXRot());
+                }
+                context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.tp.success_target_to_dimension_pos", ChatFormatting.GREEN, targets.size(), dimensionId.toString(), pos.x, pos.y, pos.z), false);
+            } catch (Exception e) {
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
+            }
+        });
+        return 1;
+    }
+
+    private static int teleportTargetToDimensionPosWithRotation(CommandContext<CommandSourceStack> context) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                Collection<ServerPlayer> targets = EntityArgument.getPlayers(context, "target_players");
+                ResourceLocation dimensionId = DimensionArgument.getDimension(context, "dimension").dimension().location();
+                ServerLevel targetLevel = context.getSource().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId));
+                if (targetLevel == null) {
+                    context.getSource().sendFailure(Localization.getComponent("iridium.command.tp.dimension_not_found", ChatFormatting.RED, dimensionId.toString()));
+                    return;
+                }
+                Vec3 pos = Vec3Argument.getVec3(context, "pos");
+                float yRot = RotationArgument.getRotation(context, "yRot").getRotation(context.getSource()).y;
+                float xRot = RotationArgument.getRotation(context, "xRot").getRotation(context.getSource()).x;
+                for (ServerPlayer targetPlayer : targets) {
+                    teleportPlayer(targetPlayer, targetLevel, pos.x, pos.y, pos.z, yRot, xRot);
+                }
+                context.getSource().sendSuccess(() -> Localization.getComponent("iridium.command.tp.success_target_to_dimension_pos_rot", ChatFormatting.GREEN, targets.size(), dimensionId.toString(), pos.x, pos.y, pos.z, yRot, xRot), false);
+            } catch (Exception e) {
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
+            }
+        });
+        return 1;
+    }
+
     private static int backCommand(CommandContext<CommandSourceStack> context) {
         CompletableFuture.runAsync(() -> {
             try {
@@ -195,6 +274,51 @@ public class TpCommands {
                     teleportPlayer(player, targetLevel, lastLoc.pos().x, lastLoc.pos().y, lastLoc.pos().z, player.getYRot(), player.getXRot());
                     player.sendSystemMessage(Localization.getComponent("iridium.command.back.success", ChatFormatting.GREEN));
                 });
+            } catch (Exception e) {
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
+            }
+        });
+        return 1;
+    }
+
+    // NEW: Command to display the current player's UUID
+    private static int myIdCommand(CommandContext<CommandSourceStack> context) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                ServerPlayer player = context.getSource().getPlayerOrException();
+                player.sendSystemMessage(Localization.getComponent("iridium.command.myid.success", ChatFormatting.GREEN, player.getUUID().toString()));
+            } catch (Exception e) {
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
+            }
+        });
+        return 1;
+    }
+
+    // NEW: Teleport sender to position using 'myid' keyword
+    private static int teleportMyIdToPos(CommandContext<CommandSourceStack> context) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                ServerPlayer player = context.getSource().getPlayerOrException();
+                Vec3 pos = Vec3Argument.getVec3(context, "pos");
+                teleportPlayer(player, player.serverLevel(), pos.x, pos.y, pos.z, player.getYRot(), player.getXRot());
+                player.sendSystemMessage(Localization.getComponent("iridium.command.tp.myid_pos.success", ChatFormatting.GREEN, pos.x, pos.y, pos.z));
+            } catch (Exception e) {
+                context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
+            }
+        });
+        return 1;
+    }
+
+    // NEW: Teleport sender to position with rotation using 'myid' keyword
+    private static int teleportMyIdToPosWithRotation(CommandContext<CommandSourceStack> context) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                ServerPlayer player = context.getSource().getPlayerOrException();
+                Vec3 pos = Vec3Argument.getVec3(context, "pos");
+                float yRot = RotationArgument.getRotation(context, "yRot").getRotation(context.getSource()).y;
+                float xRot = RotationArgument.getRotation(context, "xRot").getRotation(context.getSource()).x;
+                teleportPlayer(player, player.serverLevel(), pos.x, pos.y, pos.z, yRot, xRot);
+                player.sendSystemMessage(Localization.getComponent("iridium.command.tp.myid_pos_rot.success", ChatFormatting.GREEN, pos.x, pos.y, pos.z, yRot, xRot));
             } catch (Exception e) {
                 context.getSource().sendFailure(Localization.getComponent("iridium.command.generic.error", ChatFormatting.RED, e.getMessage()));
             }
